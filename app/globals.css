@@ -99,3 +99,8 @@ input:focus{border-color:var(--gold);box-shadow:0 0 0 3px #c9a22720}
 .stock-edit-actions{grid-column:1/-1;display:flex;align-items:center;gap:12px}
 .stock-edit-button{border:1px solid var(--line);border-radius:7px;padding:8px 12px;color:var(--gold-dark)}
 @media(max-width:600px){.stock-edit-form{grid-template-columns:1fr}.stock-edit-actions{grid-column:auto}.stock-edit-button{padding:8px}}
+
+.sale-actions{display:flex;justify-content:flex-end;margin-top:8px}
+.delete-bill-button{border:1px solid #f0d6d2;background:#fff8f7;color:#a83b2d;border-radius:7px;padding:8px 11px;font-size:11px;font-weight:700}
+.delete-bill-button:hover:not(:disabled){background:#ffefec}
+.delete-bill-button:disabled{opacity:.5;cursor:not-allowed}
