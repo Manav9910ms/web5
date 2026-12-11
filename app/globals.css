@@ -104,3 +104,12 @@ input:focus{border-color:var(--gold);box-shadow:0 0 0 3px #c9a22720}
 .delete-bill-button{border:1px solid #f0d6d2;background:#fff8f7;color:#a83b2d;border-radius:7px;padding:8px 11px;font-size:11px;font-weight:700}
 .delete-bill-button:hover:not(:disabled){background:#ffefec}
 .delete-bill-button:disabled{opacity:.5;cursor:not-allowed}
+
+
+.bill-quantity-control{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.bill-quantity-control button{width:32px;height:32px;border:0;background:#f7f5ef;color:var(--ink);font-size:18px;line-height:1}
+.bill-quantity-control button:hover:not(:disabled){background:#eee8d8}
+.bill-quantity-control button:disabled{opacity:.35;cursor:not-allowed}
+.bill-quantity-control strong{min-width:32px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.bill-item-subtotal{white-space:nowrap}
+@media(max-width:600px){.bill-quantity-control{order:3}.bill-item-subtotal{margin-left:auto}.bill-item-info{flex-basis:calc(100% - 10px)}}
