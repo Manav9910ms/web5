@@ -92,3 +92,10 @@ input:focus{border-color:var(--gold);box-shadow:0 0 0 3px #c9a22720}
 .stock-quantity span{font-size:10px;color:var(--muted)}
 .stocks-result-count{font-size:11px;color:var(--muted);margin:16px 0 0}
 @media(max-width:600px){.stocks-summary{grid-template-columns:1fr}.stock-row{gap:10px}.stock-quantity{min-width:64px}}
+
+.stock-edit-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(100px,1fr);gap:12px;width:100%}
+.stock-edit-form label{display:grid;gap:7px;font-size:10px;font-weight:700;color:var(--muted)}
+.stock-edit-form input{font-size:13px}
+.stock-edit-actions{grid-column:1/-1;display:flex;align-items:center;gap:12px}
+.stock-edit-button{border:1px solid var(--line);border-radius:7px;padding:8px 12px;color:var(--gold-dark)}
+@media(max-width:600px){.stock-edit-form{grid-template-columns:1fr}.stock-edit-actions{grid-column:auto}.stock-edit-button{padding:8px}}
