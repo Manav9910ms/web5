@@ -7,11 +7,17 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const barcode = request.nextUrl.searchParams.get("barcode")?.trim();
-  if (!barcode || barcode.length > 80) {
-    return NextResponse.json({ error: "Enter a valid barcode ID." }, { status: 400 });
-  }
   try {
     const products = await readProducts();
+    if (!barcode) {
+      if (!isAdminRequest(request)) {
+        return NextResponse.json({ error: "Admin login required." }, { status: 401 });
+      }
+      return NextResponse.json({ products }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (barcode.length > 80) {
+      return NextResponse.json({ error: "Enter a valid barcode ID." }, { status: 400 });
+    }
     const product = products.find((item) => item.barcode === barcode);
     if (!product) return NextResponse.json({ error: "Product not registered. Ask the admin to add it." }, { status: 404 });
     return NextResponse.json({ product }, { headers: { "Cache-Control": "no-store" } });
