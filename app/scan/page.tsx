@@ -13,6 +13,7 @@ type ScannerControls = Awaited<ReturnType<BrowserMultiFormatReader["decodeFromVi
 export default function ScanPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<ScannerControls | null>(null);
+  const scanHandledRef = useRef(false);
   const [scanning, setScanning] = useState(false);
   const [barcode, setBarcode] = useState("");
   const [product, setProduct] = useState<Product | null>(null);
@@ -41,22 +42,38 @@ export default function ScanPage() {
   }
 
   async function startScanner() {
-    if (!videoRef.current) return;
+    if (!videoRef.current || scanning) return;
     setMessage("");
     setProduct(null);
+    scanHandledRef.current = false;
     try {
       const reader = new BrowserMultiFormatReader();
       setScanning(true);
-      const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
-        if (result) {
+      const controls = await reader.decodeFromConstraints(
+        {
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+        },
+        videoRef.current,
+        (result) => {
+          if (!result || scanHandledRef.current) return;
+          scanHandledRef.current = true;
           const code = result.getText();
           controlsRef.current?.stop();
           controlsRef.current = null;
           setScanning(false);
           void lookup(code);
-        }
-      });
+        },
+      );
       controlsRef.current = controls;
+      if (scanHandledRef.current) {
+        controls.stop();
+        controlsRef.current = null;
+      }
     } catch {
       controlsRef.current?.stop();
       controlsRef.current = null;
@@ -84,9 +101,9 @@ export default function ScanPage() {
       </section>
       <section className="panel scanner-panel">
         <div className="camera-frame">
-          <video ref={videoRef} className={scanning ? "camera-video active" : "camera-video"} muted playsInline />
+          <video ref={videoRef} className={scanning ? "camera-video active" : "camera-video"} muted playsInline autoPlay />
           {!scanning && <div className="camera-placeholder"><span>▦</span><p>Camera preview will appear here</p></div>}
-          {scanning && <div className="scan-line" />}
+          {scanning && <div className="scan-guide"><span>Align the barcode inside this area</span><i /></div>}
         </div>
         <div className="button-row">
           {!scanning ? <button className="button primary" onClick={startScanner}>Start camera scanner</button> : <button className="button secondary" onClick={stopScanner}>Stop scanner</button>}
