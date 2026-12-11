@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 
 type Product = {
@@ -14,13 +14,38 @@ export default function ScanPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<ScannerControls | null>(null);
   const scanHandledRef = useRef(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [password, setPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [barcode, setBarcode] = useState("");
   const [product, setProduct] = useState<Product | null>(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    fetch("/api/auth", { cache: "no-store" }).then((response) => setAuthenticated(response.ok)).catch(() => setAuthenticated(false)).finally(() => setChecking(false));
+  }, []);
+
   useEffect(() => () => { controlsRef.current?.stop(); }, []);
+
+  async function login(event: FormEvent) {
+    event.preventDefault();
+    setAuthBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Login failed.");
+      setAuthenticated(true);
+      setPassword("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Login failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 
   async function lookup(value: string) {
     const code = value.trim();
@@ -87,6 +112,17 @@ export default function ScanPage() {
     controlsRef.current = null;
     setScanning(false);
   }
+
+  if (checking) return <main className="shell subpage"><p className="muted">Checking admin access…</p></main>;
+
+  if (!authenticated) return (
+    <main className="shell subpage">
+      <header className="topbar"><Link className="brand" href="/">my<span>shop</span></Link><Link className="back-link" href="/">← All tools</Link></header>
+      <section className="page-heading"><p className="eyebrow">TOOL 01</p><h1>Barcode Scanner</h1><p>Admin password is required to scan or look up products.</p></section>
+      <section className="panel auth-panel"><div className="lock-symbol">⌑</div><h2>Admin access required</h2><p className="muted">Enter your MyShop admin password to continue.</p><form className="stack-form" onSubmit={login}><label htmlFor="scanner-password">Admin password</label><input id="scanner-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required placeholder="Enter admin password" /><button className="button primary full" disabled={authBusy}>{authBusy ? "Verifying…" : "Unlock scanner"}</button></form>{message && <p className="form-message error-text" role="alert">{message}</p>}</section>
+      <footer className="footer">MYSHOP <span>•</span> BARCODE LOOKUP</footer>
+    </main>
+  );
 
   return (
     <main className="shell subpage">
