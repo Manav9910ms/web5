@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { BrowserMultiFormatReader } from "@zxing/browser";
+
+type ScannerControls = Awaited<ReturnType<BrowserMultiFormatReader["decodeFromVideoDevice"]>>;
 
 export default function AddProductPage() {
   const [authenticated, setAuthenticated] = useState(false);
@@ -14,6 +17,12 @@ export default function AddProductPage() {
   const [category, setCategory] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanMessage, setScanMessage] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const controlsRef = useRef<ScannerControls | null>(null);
+  const scanHandledRef = useRef(false);
 
   useEffect(() => {
     fetch("/api/auth", { cache: "no-store" })
@@ -21,6 +30,56 @@ export default function AddProductPage() {
       .catch(() => setAuthenticated(false))
       .finally(() => setChecking(false));
   }, []);
+
+  useEffect(() => {
+    if (!scannerOpen || !videoRef.current) return;
+    let cancelled = false;
+    scanHandledRef.current = false;
+    setScanMessage("");
+    setScanning(true);
+
+    async function start() {
+      try {
+        const reader = new BrowserMultiFormatReader();
+        const controls = await reader.decodeFromConstraints(
+          {
+            audio: false,
+            video: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          },
+          videoRef.current!,
+          (result) => {
+            if (!result || scanHandledRef.current) return;
+            scanHandledRef.current = true;
+            const value = result.getText();
+            controlsRef.current?.stop();
+            controlsRef.current = null;
+            setBarcode(value);
+            setScanMessage("Barcode captured. You can now complete the product details.");
+            setScannerOpen(false);
+            setScanning(false);
+          },
+        );
+        if (cancelled) controls.stop();
+        else controlsRef.current = controls;
+      } catch {
+        if (!cancelled) {
+          setScanning(false);
+          setScanMessage("Camera could not start. Check camera permission or enter the barcode manually.");
+        }
+      }
+    }
+
+    void start();
+    return () => {
+      cancelled = true;
+      controlsRef.current?.stop();
+      controlsRef.current = null;
+    };
+  }, [scannerOpen]);
 
   async function login(event: FormEvent) {
     event.preventDefault();
@@ -85,10 +144,24 @@ export default function AddProductPage() {
         </section>
       ) : (
         <section className="panel add-panel">
-          <div className="result-head"><div><p className="eyebrow">ADMIN MODE</p><h2>Product information</h2></div><button className="text-button" onClick={logout}>Log out</button></div>
+          <div className="result-head"><div><p className="eyebrow">ADMIN MODE</p><h2>Product information</h2></div><button type="button" className="text-button" onClick={logout}>Log out</button></div>
           <form className="stack-form" onSubmit={saveProduct}>
             <label htmlFor="new-barcode">Barcode ID *</label>
-            <input id="new-barcode" value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Scan or type barcode number" required maxLength={80} />
+            <button type="button" className="button secondary full" onClick={() => { setScanMessage(""); setScannerOpen((open) => !open); }}>
+              {scannerOpen ? "Close barcode scanner" : "▦  Scan barcode with camera"}
+            </button>
+            {scannerOpen && (
+              <div className="add-scanner">
+                <div className="camera-frame">
+                  <video ref={videoRef} className={scanning ? "camera-video active" : "camera-video"} muted playsInline autoPlay />
+                  {!scanning && <div className="camera-placeholder"><span>▦</span><p>Starting camera…</p></div>}
+                  {scanning && <div className="scan-guide"><span>Align the barcode inside this area</span><i /></div>}
+                </div>
+                <p className="muted">Point the rear camera at the product barcode and hold steady.</p>
+              </div>
+            )}
+            {scanMessage && <p className="form-message success-text" role="status">{scanMessage}</p>}
+            <input id="new-barcode" value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Barcode will appear here after scanning" required maxLength={80} />
             <label htmlFor="product-name">Product name *</label>
             <input id="product-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Parle-G 100g" required maxLength={100} />
             <div className="form-columns">
