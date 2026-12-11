@@ -32,6 +32,30 @@ export default function BillingPage() {
   }, []);
 
   useEffect(() => {
+    const value = barcode.trim();
+    if (!value) {
+      setPreviewProduct(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/products?barcode=" + encodeURIComponent(value), { cache: "no-store" });
+        const data = await response.json();
+        if (!cancelled) setPreviewProduct(response.ok ? (data.product as Product) : null);
+      } catch {
+        if (!cancelled) setPreviewProduct(null);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [barcode]);
+
+  useEffect(() => {
     if (!scannerOpen || !videoRef.current) return;
     let cancelled = false;
     scanHandledRef.current = false;
