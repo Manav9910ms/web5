@@ -15,13 +15,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Add at least one item to the bill." }, { status: 400 });
     }
     const products = await readProducts();
-    const items: SaleItem[] = [];
+    const requested = new Map<string, number>();
     for (const entry of body.items) {
       const barcode = typeof entry?.barcode === "string" ? entry.barcode.trim() : "";
       const quantity = Number(entry?.quantity);
       if (!barcode || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000000) {
         return NextResponse.json({ error: "A bill item has an invalid barcode or quantity." }, { status: 400 });
       }
+      requested.set(barcode, (requested.get(barcode) ?? 0) + quantity);
+    }
+
+    const items: SaleItem[] = [];
+    for (const [barcode, quantity] of requested) {
       const product = products.find((item) => item.barcode === barcode);
       if (!product) return NextResponse.json({ error: `Product not found: ${barcode}` }, { status: 404 });
       if (quantity > product.quantity) return NextResponse.json({ error: `Only ${product.quantity} units of ${product.name} are available.` }, { status: 409 });
