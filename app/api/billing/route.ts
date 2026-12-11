@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { isAdminRequest } from "@/lib/auth";
-import { readProducts } from "@/lib/products";
+import { readProducts, writeProducts } from "@/lib/products";
 import { readSales, writeSales, type SaleItem } from "@/lib/sales";
 
 export const runtime = "nodejs";
@@ -32,6 +32,11 @@ export async function POST(request: NextRequest) {
     const sale = { id: randomUUID(), items, total, createdAt: new Date().toISOString() };
     sales.push(sale);
     await writeSales(sales);
+    for (const item of items) {
+      const product = products.find((entry) => entry.barcode === item.barcode);
+      if (product) product.quantity -= item.quantity;
+    }
+    await writeProducts(products);
     return NextResponse.json({ success: true, sale }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Could not update accounts. Check the Vercel Blob connection and try again." }, { status: 503 });
