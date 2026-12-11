@@ -8,16 +8,18 @@ type Product = {
   barcode: string; name: string; price: number; quantity: number; category: string;
 };
 
+type ScannerControls = Awaited<ReturnType<BrowserMultiFormatReader["decodeFromVideoDevice"]>>;
+
 export default function ScanPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const readerRef = useRef<BrowserMultiFormatReader | null>(null);
+  const controlsRef = useRef<ScannerControls | null>(null);
   const [scanning, setScanning] = useState(false);
   const [barcode, setBarcode] = useState("");
   const [product, setProduct] = useState<Product | null>(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => () => { readerRef.current?.reset(); }, []);
+  useEffect(() => () => { controlsRef.current?.stop(); }, []);
 
   async function lookup(value: string) {
     const code = value.trim();
@@ -44,24 +46,28 @@ export default function ScanPage() {
     setProduct(null);
     try {
       const reader = new BrowserMultiFormatReader();
-      readerRef.current = reader;
       setScanning(true);
-      await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
+      const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
         if (result) {
           const code = result.getText();
-          reader.reset();
+          controlsRef.current?.stop();
+          controlsRef.current = null;
           setScanning(false);
           void lookup(code);
         }
       });
+      controlsRef.current = controls;
     } catch {
+      controlsRef.current?.stop();
+      controlsRef.current = null;
       setScanning(false);
       setMessage("Camera could not start. Allow camera access or enter the barcode manually.");
     }
   }
 
   function stopScanner() {
-    readerRef.current?.reset();
+    controlsRef.current?.stop();
+    controlsRef.current = null;
     setScanning(false);
   }
 
