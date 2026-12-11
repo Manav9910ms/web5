@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/auth";
-import { readSales } from "@/lib/sales";
+import { readProducts, writeProducts } from "@/lib/products";
+import { readSales, writeSales } from "@/lib/sales";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
