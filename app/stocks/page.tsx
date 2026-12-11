@@ -19,6 +19,9 @@ export default function StocksPage() {
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editingBarcode, setEditingBarcode] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editQuantity, setEditQuantity] = useState("");
 
   async function loadStocks() {
     const response = await fetch("/api/products", { cache: "no-store" });
@@ -59,6 +62,32 @@ export default function StocksPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function startEdit(product: Product) {
+    setEditingBarcode(product.barcode);
+    setEditName(product.name);
+    setEditQuantity(String(product.quantity));
+    setMessage("");
+  }
+
+  async function saveProduct(barcode: string) {
+    const name = editName.trim();
+    const quantity = Number(editQuantity);
+    if (!name || name.length > 100) { setMessage("Product name is required (maximum 100 characters)."); return; }
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 10000000) { setMessage("Enter a valid whole-number quantity."); return; }
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/products", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode, name, quantity }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update product.");
+      setProducts((current) => current.map((item) => item.barcode === barcode ? data.product : item));
+      setEditingBarcode(null);
+      setMessage("Product updated successfully.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update product.");
+    } finally { setBusy(false); }
   }
 
   async function refreshStocks() {
@@ -167,21 +196,39 @@ export default function StocksPage() {
               <div className="stocks-list">
                 {filteredProducts.map((product) => (
                   <article className="stock-row" key={product.barcode}>
-                    <div className="stock-product-info">
-                      <strong>{product.name}</strong>
-                      <span>{product.barcode}{product.category ? " · " + product.category : ""}</span>
-                    </div>
-                    <div className="stock-quantity">
-                      <strong>{product.quantity}</strong>
-                      <span>available</span>
-                    </div>
+                    {editingBarcode === product.barcode ? (
+                      <div className="stock-edit-form">
+                        <label>Product name
+                          <input value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={100} />
+                        </label>
+                        <label>Quantity
+                          <input type="number" min="0" max="10000000" step="1" value={editQuantity} onChange={(event) => setEditQuantity(event.target.value)} />
+                        </label>
+                        <div className="stock-edit-actions">
+                          <button type="button" className="button primary" onClick={() => saveProduct(product.barcode)} disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+                          <button type="button" className="text-button" onClick={() => setEditingBarcode(null)} disabled={busy}>Cancel</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="stock-product-info">
+                          <strong>{product.name}</strong>
+                          <span>{product.barcode}{product.category ? " · " + product.category : ""}</span>
+                        </div>
+                        <div className="stock-quantity">
+                          <strong>{product.quantity}</strong>
+                          <span>available</span>
+                        </div>
+                        <button type="button" className="text-button stock-edit-button" onClick={() => startEdit(product)}>Edit</button>
+                      </>
+                    )}
                   </article>
                 ))}
               </div>
             )}
             <p className="stocks-result-count">Showing {filteredProducts.length} of {products.length} products</p>
           </section>
-          {message && <p className="form-message error-text" role="status">{message}</p>}
+          {message && <p className={`form-message ${message.includes("successfully") ? "success-text" : "error-text"}`} role="status">{message}</p>}
         </>
       )}
 
