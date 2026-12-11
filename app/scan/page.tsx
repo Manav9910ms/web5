@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { BrowserMultiFormatReader } from "@zxing/browser";
+
+type Product = {
+  barcode: string; name: string; price: number; quantity: number; category: string;
+};
+
+export default function ScanPage() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const readerRef = useRef<BrowserMultiFormatReader | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [barcode, setBarcode] = useState("");
+  const [product, setProduct] = useState<Product | null>(null);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => () => { readerRef.current?.reset(); }, []);
+
+  async function lookup(value: string) {
+    const code = value.trim();
+    if (!code) return;
+    setBarcode(code);
+    setLoading(true);
+    setMessage("");
+    setProduct(null);
+    try {
+      const response = await fetch(`/api/products?barcode=${encodeURIComponent(code)}`, { cache: "no-store" });
+      const data = await response.json();
+      if (response.ok && data.product) setProduct(data.product);
+      else setMessage(data.error || "This barcode is not registered yet.");
+    } catch {
+      setMessage("Could not reach MyShop. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function startScanner() {
+    if (!videoRef.current) return;
+    setMessage("");
+    setProduct(null);
+    try {
+      const reader = new BrowserMultiFormatReader();
+      readerRef.current = reader;
+      setScanning(true);
+      await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
+        if (result) {
+          const code = result.getText();
+          reader.reset();
+          setScanning(false);
+          void lookup(code);
+        }
+      });
+    } catch {
+      setScanning(false);
+      setMessage("Camera could not start. Allow camera access or enter the barcode manually.");
+    }
+  }
+
+  function stopScanner() {
+    readerRef.current?.reset();
+    setScanning(false);
+  }
+
+  return (
+    <main className="shell subpage">
+      <header className="topbar">
+        <Link className="brand" href="/">my<span>shop</span></Link>
+        <Link className="back-link" href="/">← All tools</Link>
+      </header>
+      <section className="page-heading">
+        <p className="eyebrow">TOOL 01</p>
+        <h1>Barcode Scanner</h1>
+        <p>Scan a product barcode to find its saved details.</p>
+      </section>
+      <section className="panel scanner-panel">
+        <div className="camera-frame">
+          <video ref={videoRef} className={scanning ? "camera-video active" : "camera-video"} muted playsInline />
+          {!scanning && <div className="camera-placeholder"><span>▦</span><p>Camera preview will appear here</p></div>}
+          {scanning && <div className="scan-line" />}
+        </div>
+        <div className="button-row">
+          {!scanning ? <button className="button primary" onClick={startScanner}>Start camera scanner</button> : <button className="button secondary" onClick={stopScanner}>Stop scanner</button>}
+        </div>
+        <div className="or-divider"><span>OR ENTER MANUALLY</span></div>
+        <form className="lookup-form" onSubmit={(event) => { event.preventDefault(); void lookup(barcode); }}>
+          <label htmlFor="barcode">Barcode number</label>
+          <div className="input-row">
+            <input id="barcode" value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Enter barcode ID" inputMode="numeric" />
+            <button className="button primary" disabled={loading || !barcode.trim()}>{loading ? "Checking…" : "Find product"}</button>
+          </div>
+        </form>
+      </section>
+      {message && <div className="notice error" role="status">{message}</div>}
+      {product && <section className="panel product-result">
+        <div className="result-head"><div><p className="eyebrow">PRODUCT FOUND</p><h2>{product.name}</h2></div><span className="found-badge">REGISTERED</span></div>
+        <div className="details-grid">
+          <div><span>BARCODE</span><strong>{product.barcode}</strong></div>
+          <div><span>PRICE</span><strong>₹{product.price.toFixed(2)}</strong></div>
+          <div><span>QUANTITY</span><strong>{product.quantity}</strong></div>
+          <div><span>CATEGORY</span><strong>{product.category || "—"}</strong></div>
+        </div>
+      </section>}
+      <footer className="footer">MYSHOP <span>•</span> BARCODE LOOKUP</footer>
+    </main>
+  );
+}
