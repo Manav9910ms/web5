@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
     const products = await readProducts();
     if (products.some((item) => item.barcode === barcode)) {
-      return NextResponse.json({ error: "This barcode is already registered." }, { status: 409 });
+      return NextResponse.json({ error: "Barcode ID already exists." }, { status: 409 });
     }
     const now = new Date().toISOString();
     const product: Product = { barcode, name, price, quantity, category, createdAt: now, updatedAt: now };
