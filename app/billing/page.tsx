@@ -138,6 +138,20 @@ export default function BillingPage() {
     finally { setBusy(false); }
   }
 
+  function changeItemQuantity(barcodeValue: string, change: number) {
+    setItems((current) => current.flatMap((item) => {
+      if (item.barcode !== barcodeValue) return [item];
+      const nextQuantity = item.billQuantity + change;
+      if (nextQuantity <= 0) return [];
+      if (nextQuantity > item.quantity) {
+        setMessage("Only " + item.quantity + " units of " + item.name + " are available in stock.");
+        return [item];
+      }
+      setMessage("");
+      return [{ ...item, billQuantity: nextQuantity }];
+    }));
+  }
+
   async function updateAccounts() {
     if (!items.length || !window.confirm("Confirm this bill and add ₹" + total.toFixed(2) + " to Accounts?")) return;
     setBusy(true); setMessage("");
@@ -157,7 +171,7 @@ export default function BillingPage() {
     {!authenticated ? <section className="panel auth-panel"><div className="lock-symbol">⌑</div><h2>Admin access required</h2><p className="muted">Log in to create and record bills.</p><form className="stack-form" onSubmit={login}><label htmlFor="billing-password">Admin password</label><input id="billing-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="Enter admin password" /><button className="button primary full" disabled={busy}>{busy ? "Verifying…" : "Unlock billing"}</button></form>{message && <p className="form-message error-text">{message}</p>}</section> : <>
       <section className="panel add-panel"><h2>Add item</h2><form className="stack-form" onSubmit={addItem}><label htmlFor="bill-barcode">Product barcode</label><button type="button" className="button secondary full" onClick={() => { setScanMessage(""); setScannerOpen((open) => !open); }}>{scannerOpen ? "Close barcode scanner" : "▦  Scan barcode with camera"}</button>{scannerOpen && <div className="add-scanner"><div className="camera-frame"><video ref={videoRef} className={scanning ? "camera-video active" : "camera-video"} muted playsInline autoPlay />{!scanning && <div className="camera-placeholder"><span>▦</span><p>Starting camera…</p></div>}{scanning && <div className="scan-guide"><span>Align the barcode inside this area</span><i /></div>}</div><p className="muted">Point the rear camera at the product barcode and hold steady.</p></div>}{scanMessage && <p className={scanMessage.startsWith("Camera") ? "form-message error-text" : "form-message success-text"} role="status">{scanMessage}</p>}<input id="bill-barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Barcode will appear here after scanning" required />{stockMessage && <p className="form-message error-text" role="status">{stockMessage}</p>}<div className="form-columns"><div><label htmlFor="bill-quantity">Quantity</label><input id="bill-quantity" type="number" min="1" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} required /></div><div className="bill-add-action"><label>&nbsp;</label><button className="button secondary full" disabled={busy}>Add item</button></div></div></form>{previewProduct && <p className="available-quantity" role="status">Available quantity: <strong>{Math.max(0, previewProduct.quantity - (items.find((item) => item.barcode === previewProduct.barcode)?.billQuantity ?? 0))}</strong></p>}</section>
       <section className="panel bill-panel"><div className="result-head"><div><p className="eyebrow">CURRENT BILL</p><h2>Bill items ({items.length})</h2></div><button className="text-button" type="button" onClick={() => setItems([])} disabled={!items.length}>Clear bill</button></div>
-        {items.length === 0 ? <p className="muted">No items added yet. Enter a product barcode above to begin.</p> : <div className="bill-items">{items.map((item) => <div className="bill-item" key={item.barcode}><div className="bill-item-info"><strong>{item.name}</strong><span>{item.barcode} · ₹{item.price.toFixed(2)} × {item.billQuantity}</span></div><strong>₹{(item.price * item.billQuantity).toFixed(2)}</strong><button className="text-button remove-item" type="button" onClick={() => setItems((current) => current.filter((x) => x.barcode !== item.barcode))}>Remove</button></div>)}</div>}
+        {items.length === 0 ? <p className="muted">No items added yet. Enter a product barcode above to begin.</p> : <div className="bill-items">{items.map((item) => <div className="bill-item" key={item.barcode}><div className="bill-item-info"><strong>{item.name}</strong><span>{item.barcode} · ₹{item.price.toFixed(2)} each</span></div><div className="bill-quantity-control"><button type="button" aria-label={"Decrease " + item.name + " quantity"} onClick={() => changeItemQuantity(item.barcode, -1)}>−</button><strong>{item.billQuantity}</strong><button type="button" aria-label={"Increase " + item.name + " quantity"} onClick={() => changeItemQuantity(item.barcode, 1)} disabled={item.billQuantity >= item.quantity}>+</button></div><strong className="bill-item-subtotal">₹{(item.price * item.billQuantity).toFixed(2)}</strong></div>)}</div>}
         <div className="bill-total"><span>TOTAL</span><strong>₹{total.toFixed(2)}</strong></div>
         <button className="button primary full" type="button" onClick={updateAccounts} disabled={busy || !items.length}>{busy ? "Saving bill…" : "Update Accounts"}</button>
         {message && <p className={message.includes("successfully") || message.includes("added to bill") ? "form-message success-text" : "form-message error-text"} role="status">{message}</p>}
